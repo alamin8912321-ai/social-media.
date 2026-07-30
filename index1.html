@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Network - Facebook Style</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- ফায়ারবেস কম্প্যাট সিডিএন স্ক্রিপ্ট -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f0f2f5; color: #050505; }
+        
+        #login-section { display: none; text-align: center; padding: 40px 20px; background: #fff; height: 100vh; }
+        .login-card { max-width: 360px; margin: 40px auto; padding: 25px; background: #fff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .login-card h2 { color: #1877f2; margin-bottom: 20px; font-size: 28px; }
+        .auth-box { display: flex; flex-direction: column; gap: 12px; }
+        .auth-box input, .auth-box select { padding: 14px; border: 1px solid #ccd0d5; border-radius: 6px; font-size: 16px; background: #f5f6f7; outline: none; }
+        .auth-btn { padding: 12px; border: none; border-radius: 6px; cursor: pointer; color: white; font-weight: bold; font-size: 16px; background: #1877f2; }
+        .auth-switch { margin-top: 15px; font-size: 14px; color: #65676b; cursor: pointer; }
+        .auth-switch span { color: #1877f2; font-weight: bold; }
+
+        #app-section { display: none; max-width: 600px; margin: 0 auto; background: #f0f2f5; min-height: 100vh; padding-bottom: 70px; }
+        
+        #offline-notice { background-color: #ffebe8; color: #c93b2b; padding: 10px; text-align: center; display: none; font-weight: bold; font-size: 13px; border-bottom: 1px solid #f0cbd0; }
+
+        .top-nav-tabs { display: flex; background: white; border-bottom: 1px solid #dadde1; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .top-nav-tab { cursor: pointer; flex: 1; text-align: center; padding: 14px 0; font-size: 22px; color: #65676b; transition: 0.2s; border-bottom: 3px solid transparent; }
+        .top-nav-tab.active { color: #1877f2; border-bottom: 3px solid #1877f2; }
+
+        .post-box-fb { background: white; padding: 12px 15px; margin-top: 8px; margin-bottom: 8px; border-top: 1px solid #dadde1; border-bottom: 1px solid #dadde1; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .post-box-inner { display: flex; gap: 10px; align-items: center; }
+        .post-input-fake { flex: 1; background: #f0f2f5; padding: 12px 15px; border-radius: 20px; color: #050505; cursor: pointer; font-size: 15px; border: 1px solid #ccd0d5; font-weight: 500; }
+        
+        .stories-container { display: flex; gap: 8px; padding: 10px 15px; background: white; margin-bottom: 8px; overflow-x: auto; border-bottom: 1px solid #dadde1; }
+        .story-card { width: 90px; height: 150px; border-radius: 10px; background: #e4e6eb; flex-shrink: 0; position: relative; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px; background-size: cover; background-position: center; border: 1px solid #ccd0d5; }
+        .story-card.add-story { background: white; justify-content: center; align-items: center; color: #1877f2; font-weight: bold; text-align: center; font-size: 12px; }
+        .story-card.add-story i { font-size: 20px; background: #e7f3ff; padding: 10px; border-radius: 50%; margin-bottom: 5px; }
+        .story-user { color: white; font-size: 12px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,0.8); z-index: 2; background: rgba(0,0,0,0.3); padding: 2px 4px; border-radius: 4px; }
+
+        .post { background: white; margin-bottom: 8px; border-top: 1px solid #dadde1; border-bottom: 1px solid #dadde1; padding: 12px 15px 0 15px; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .post-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .post-header-left { display: flex; align-items: center; gap: 10px; }
+        
+        .post-menu-container { position: relative; }
+        .post-menu-btn { background: none; border: none; font-size: 18px; color: #65676b; cursor: pointer; padding: 5px 10px; border-radius: 50%; }
+        .post-menu-btn:hover { background: #f0f2f5; }
+        .post-menu-dropdown { display: none; position: absolute; right: 0; top: 30px; background: white; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: 1px solid #dadde1; z-index: 50; width: 150px; overflow: hidden; }
+        .post-menu-item { padding: 10px 14px; font-size: 14px; font-weight: bold; color: #050505; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .post-menu-item:hover { background: #f0f2f5; }
+        .post-menu-item.delete { color: #fa383e; }
+
+        .avatar-wrapper { position: relative; display: inline-block; cursor: pointer; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #e4e6eb; display: flex; align-items: center; justify-content: center; color: #65676b; font-weight: bold; flex-shrink: 0; overflow: hidden; }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .status-dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid white; position: absolute; bottom: 0; right: 0; }
+        .status-dot.online { background: #31a24c; }
+        .status-dot.offline { background: #8a8d91; }
+
+        .post-meta { display: flex; flex-direction: column; }
+        .post-author-name { font-weight: bold; font-size: 15px; color: #050505; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+        .post-author-name:hover { text-decoration: underline; }
+        .post-time { font-size: 12px; color: #65676b; }
+        
+        .verified-badge { color: #1877f2; font-size: 13px; margin-left: 2px; }
+
+        .post-text { margin-bottom: 8px; font-size: 15px; line-height: 1.4; word-break: break-word; }
+        .post-image-container { margin: 0 -15px 8px -15px; max-height: 400px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+        .post-image-container img { width: 100%; max-height: 400px; object-fit: cover; }
+        
+        .post-stats { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; color: #65676b; border-bottom: 1px solid #e4e6eb; align-items: center; }
+        .post-actions { display: flex; justify-content: space-around; padding: 4px 0; border-bottom: 1px solid #dadde1; position: relative; }
+        .action-btn { flex: 1; text-align: center; padding: 8px; color: #65676b; font-weight: bold; font-size: 14px; cursor: pointer; border-radius: 4px; display: flex; align-items: center; justify-content: center; gap: 6px; position: relative; user-select: none; }
+        .action-btn:hover { background: #f0f2f5; }
+
+        .reactions-popup { display: none; position: absolute; bottom: 45px; left: 10px; background: white; border-radius: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: 6px 10px; gap: 8px; z-index: 100; border: 1px solid #dadde1; }
+        .reaction-icon-opt { font-size: 24px; cursor: pointer; transition: transform 0.2s; }
+        .reaction-icon-opt:hover { transform: scale(1.3); }
+
+        .comments-section { padding: 8px 0; display: none; }
+        .comments-list { max-height: 200px; overflow-y: auto; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+        .comment-item { background: #f0f2f5; padding: 8px 12px; border-radius: 18px; font-size: 13px; display: inline-block; max-width: 85%; }
+        .comment-author { font-weight: bold; color: #050505; margin-bottom: 2px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+        .comment-box-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+        .comment-input { flex: 1; background: #f0f2f5; border: 1px solid #ccd0d5; padding: 8px 12px; border-radius: 20px; font-size: 13px; outline: none; }
+        .comment-send-btn { background: none; border: none; color: #1877f2; font-weight: bold; cursor: pointer; font-size: 14px; padding: 4px 8px; }
+
+        .profile-header-bg { background: white; margin-bottom: 8px; border-bottom: 1px solid #dadde1; }
+        .cover-photo { height: 160px; background: #e4e6eb; background-size: cover; background-position: center; position: relative; }
+        
+        .profile-info-section { padding: 75px 15px 15px 15px; text-align: center; position: relative; }
+        .profile-avatar-large-wrapper { position: relative; display: inline-block; width: 130px; height: 130px; position: absolute; top: -65px; left: 50%; transform: translateX(-50%); z-index: 5; }
+        .profile-avatar-large { width: 100%; height: 100%; border-radius: 50%; border: 4px solid white; background: #e4e6eb; display: flex; align-items: center; justify-content: center; font-size: 45px; color: #65676b; object-fit: cover; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; }
+        .profile-avatar-large img { width: 100%; height: 100%; object-fit: cover; }
+        .profile-avatar-large-wrapper .status-dot { width: 20px; height: 20px; border: 3px solid white; bottom: 5px; right: 5px; }
+        
+        .profile-name-row { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+        .profile-name { font-size: 22px; font-weight: bold; color: #050505; }
+        .profile-username { font-size: 13px; color: #1877f2; font-weight: 600; margin-top: 2px; background: #e7f3ff; display: inline-block; padding: 2px 8px; border-radius: 12px; }
+        .profile-status-text { font-size: 13px; font-weight: bold; margin-top: 4px; }
+        .profile-bio { font-size: 14px; color: #65676b; margin-top: 6px; word-break: break-word; }
+        
+        .profile-action-buttons { display: flex; gap: 8px; padding: 12px 15px; background: white; border-bottom: 1px solid #dadde1; justify-content: center; }
+        .fb-main-btn { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-blue { background: #1877f2; color: white; }
+        .btn-gray { background: #e4e6eb; color: #050505; }
+
+        .settings-container { background: white; padding: 15px; margin: 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .settings-item { padding: 12px 10px; font-size: 16px; font-weight: bold; color: #050505; cursor: pointer; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e4e6eb; border-radius: 6px; text-decoration: none; }
+        .settings-item:hover { background: #f0f2f5; }
+        .logout-btn-full { background: #fa383e; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; color: white; width: 100%; font-size: 16px; margin-top: 15px; }
+
+        .admin-panel { background: white; padding: 15px; margin: 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #dadde1; }
+        .admin-panel h3 { font-size: 18px; margin-bottom: 12px; color: #1877f2; border-bottom: 1px solid #e4e6eb; padding-bottom: 8px; }
+        .admin-panel p { font-size: 13px; color: #65676b; margin-bottom: 6px; word-break: break-all; }
+        .admin-panel input { width: 100%; padding: 10px; border: 1px solid #ccd0d5; border-radius: 6px; margin-bottom: 10px; font-size: 14px; background: #f5f6f7; outline: none; }
+        .admin-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 5px; }
+        .admin-btn { padding: 10px; border: none; border-radius: 6px; font-weight: bold; color: white; cursor: pointer; font-size: 13px; text-align: center; }
+        .btn-badge-give { background: #0088cc; }
+        .btn-badge-take { background: #fa383e; }
+
+        .chat-box-container { display: flex; flex-direction: column; height: calc(100vh - 70px); background: white; margin: 10px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; }
+        .chat-messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #f0f2f5; }
+        .chat-bubble { max-width: 75%; padding: 10px 14px; border-radius: 16px; font-size: 14px; word-break: break-word; line-height: 1.4; }
+        .chat-bubble.incoming { background: white; color: #050505; align-self: flex-start; border: 1px solid #ccd0d5; }
+        .chat-bubble.outgoing { background: #1877f2; color: white; align-self: flex-end; }
+        .chat-sender { font-size: 11px; font-weight: bold; margin-bottom: 2px; opacity: 0.8; }
+        .chat-input-row { display: flex; padding: 10px; background: white; border-top: 1px solid #dadde1; gap: 8px; align-items: center; }
+        .chat-text-input { flex: 1; padding: 10px 14px; border: 1px solid #ccd0d5; border-radius: 20px; outline: none; font-size: 14px; background: #f0f2f5; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 20px; width: 92%; max-width: 420px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+        .modal-content textarea { width: 100%; border: 1px solid #ccd0d5; padding: 10px; margin-bottom: 12px; border-radius: 6px; font-size: 15px; resize: none; }
+        .modal-content input[type="text"], .modal-content input[type="password"], .modal-content input[type="email"], .modal-content select { width: 100%; padding: 10px; border: 1px solid #ccd0d5; border-radius: 6px; margin-bottom: 12px; }
+        .file-input-label { display: block; background: #e7f3ff; color: #1877f2; text-align: center; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-bottom: 12px; font-size: 14px; border: 1px dashed #1877f2; }
+    </style>
+</head>
+<body>
+
+    <!-- অফলাইন নোটিশ বার -->
+    <div id="offline-notice">⚠️ আপনি বর্তমানে অফলাইনে আছেন! লোকাল স্টোরেজ থেকে পূর্বের পোস্টগুলো দেখানো হচ্ছে।</div>
+
+    <!-- লগইন ও সাইনআপ সেকশন -->
+    <div id="login-section">
+        <div class="login-card">
+            <h2 id="auth-title">Facebook - লগইন</h2>
+            <div class="auth-box">
+                <input type="text" id="auth-name" placeholder="আপনার নাম" style="display:none;">
+                <select id="auth-gender" style="display:none;">
+                    <option value="male">পুরুষ (Male)</option>
+                    <option value="female">মহিলা (Female)</option>
+                </select>
+                <input type="email" id="auth-email" placeholder="ইমেল ঠিকানা">
+                <input type="password" id="auth-pass" placeholder="পাসওয়ার্ড">
+                <button class="auth-btn" id="auth-main-btn" onclick="handleAuthSubmit()">লগইন করুন</button>
+                <div class="auth-switch" id="auth-switch-text" onclick="toggleAuthMode()">একাউন্ট নেই? <span>সাইন আপ (রেজিস্ট্রেশন) করুন</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- মেইন অ্যাপ সেকশন -->
+    <div id="app-section">
+        <div class="top-nav-tabs">
+            <div class="top-nav-tab active" onclick="switchTab('tab-home', this)" title="হোম"><i class="fa-solid fa-house"></i></div>
+            <div class="top-nav-tab" onclick="openMyProfile()" title="প্রোফাইল"><i class="fa-solid fa-user"></i></div>
+            <div class="top-nav-tab" onclick="switchTab('tab-settings', this)" title="সেটিংস"><i class="fa-solid fa-gear"></i></div>
+        </div>
+
+        <!-- ১. হোম ট্যাব -->
+        <div id="tab-home" class="tab-content">
+            <div class="post-box-fb">
+                <div class="post-box-inner" onclick="openCreatePostModal()">
+                    <div class="avatar-wrapper">
+                        <div class="avatar" id="home-user-avatar-icon"><i class="fa-solid fa-user"></i></div>
+                        <div class="status-dot online"></div>
+                    </div>
+                    <div class="post-input-fake">মনে কি চলছে বলুন তো...</div>
+                </div>
+            </div>
+
+            <div class="stories-container" id="stories-feed">
+                <div class="story-card add-story" onclick="openCreateStoryModal()">
+                    <i class="fa-solid fa-plus"></i>
+                    স্টোরি দিন
+                </div>
+            </div>
+            
+            <div id="feed-home"></div>
+        </div>
+
+        <!-- ২. প্রোফাইল ট্যাব -->
+        <div id="tab-profile" class="tab-content" style="display:none;">
+            <div class="profile-header-bg">
+                <div class="cover-photo" id="profile-cover-bg"></div>
+                <div class="profile-info-section">
+                    <div class="profile-avatar-large-wrapper">
+                        <div class="profile-avatar-large" id="profile-avatar-container"><i class="fa-solid fa-user"></i></div>
+                        <div class="status-dot" id="profile-status-dot"></div>
+                    </div>
+                    
+                    <div class="profile-name-row">
+                        <div class="profile-name" id="profile-display-name">User Name</div>
+                        <span id="profile-verified-span"></span>
+                    </div>
+                    <div class="profile-username" id="profile-display-username">@UID</div>
+                    <div class="profile-status-text" id="profile-status-label">অফলাইন</div>
+
+                    <div class="profile-bio" id="profile-display-bio"></div>
+                </div>
+            </div>
+
+            <div class="profile-action-buttons" id="profile-action-buttons-container"></div>
+
+            <div id="profile-admin-control-panel" class="admin-panel" style="display: none; margin: 10px 15px;">
+                <h3 id="profile-panel-title">মডারেটর/এডমিন কন্ট্রোল</h3>
+                <p>ইউজার UID: <b id="profile-target-uid-text" style="color: #1877f2;"></b></p>
+                <div class="admin-btn-grid" style="grid-template-columns: 1fr 1fr; margin-top: 10px;">
+                    <button class="admin-btn btn-badge-give" onclick="updateProfileUserBadge(true)">ব্লু ব্যাজ দিন</button>
+                    <button class="admin-btn btn-badge-take" onclick="updateProfileUserBadge(false)">ব্লু ব্যাজ কাটুন</button>
+                </div>
+            </div>
+
+            <div style="padding: 10px; font-weight: bold; color: #65676b; margin-top: 5px;" id="profile-posts-title">আপনার পোস্টসমূহ</div>
+            <div id="feed-profile"></div>
+        </div>
+
+        <!-- ৩. সেটিংস ট্যাব -->
+        <div id="tab-settings" class="tab-content" style="display:none;">
+            <div id="admin-control-panel" class="admin-panel" style="display: none;">
+                <h3 id="settings-panel-title">এডমিন কন্ট্রোল প্যানেল</h3>
+                <p>আপনার ইউজার UID: <b id="current-user-uid-text" style="color: #1877f2;"></b></p>
+                <p style="margin-top: 8px;">ইউজার UID দিন:</p>
+                <input type="text" id="target-user-uid-input" placeholder="User UID">
+                
+                <div class="admin-btn-grid" style="grid-template-columns: 1fr 1fr;">
+                    <button class="admin-btn btn-badge-give" onclick="updateTargetUserBadge(true)">ব্লু ব্যাজ দিন</button>
+                    <button class="admin-btn btn-badge-take" onclick="updateTargetUserBadge(false)">ব্লু ব্যাজ কাটুন</button>
+                </div>
+            </div>
+
+            <!-- এডমিন অ্যাপ আপলোড প্যানেল -->
+            <div id="admin-app-upload-panel" class="admin-panel" style="display: none;">
+                <h3>অ্যাপ বা ফাইল আপলোড প্যানেল</h3>
+                <input type="text" id="app-title-input" placeholder="অ্যাপ বা ফাইলের নাম">
+                <input type="text" id="app-link-input" placeholder="ডাউনলোড বা ফাইল লিংক (URL)">
+                <button class="auth-btn" style="width:100%; padding:10px; font-size:14px; margin-top:5px;" onclick="uploadNewApp()">অ্যাপ আপলোড করুন</button>
+            </div>
+
+            <div class="settings-container">
+                <div class="settings-item" onclick="openAIChat()">
+                    <i class="fa-solid fa-robot" style="color: #1877f2; font-size: 20px;"></i> এআই চ্যাট অ্যাসিস্ট্যান্ট
+                </div>
+                
+                <!-- সবার দেখার জন্য অ্যাপস ও ফাইল সেকশন -->
+                <div style="margin-top: 15px; font-size: 15px; font-weight: bold; color: #050505; border-bottom: 1px solid #e4e6eb; padding-bottom: 8px;">অফিসিয়াল অ্যাপস ও আপডেট</div>
+                <div id="public-apps-list" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;"></div>
+
+                <div style="margin-top: 15px; font-size: 15px; font-weight: bold; color: #050505; border-bottom: 1px solid #e4e6eb; padding-bottom: 8px;">একাউন্ট সেটিংস</div>
+                <button class="logout-btn-full" onclick="logoutUser()">লগআউট করুন</button>
+            </div>
+        </div>
+
+        <!-- ৪. চ্যাট ট্যাব (প্রাইভেট ও এআই চ্যাট) -->
+        <div id="tab-live-chat" class="tab-content" style="display:none;">
+            <div class="chat-box-container">
+                <div style="padding: 10px 15px; background: #1877f2; color: white; font-weight: bold; display: flex; justify-content: space-between; align-items: center;">
+                    <span id="chat-header-title">চ্যাট</span>
+                    <i class="fa-solid fa-xmark" style="cursor: pointer; font-size: 18px;" onclick="switchTab('tab-settings', document.querySelector('.top-nav-tab:nth-child(3))'))"></i>
+                </div>
+                <div class="chat-messages" id="chat-messages-list"></div>
+                <div class="chat-input-row">
+                    <input type="text" class="chat-text-input" id="chat-message-input" placeholder="মেসেজ লিখুন...">
+                    <button class="comment-send-btn" onclick="sendLiveMessage()"><i class="fa-solid fa-paper-plane" style="font-size: 18px;"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- প্রোফাইল এডিট মোডাল -->
+    <div id="editProfileModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 12px; text-align: center;">প্রোফাইল এডিট করুন</h3>
+            <label style="font-size: 13px; color: #65676b; font-weight: bold;">নাম:</label>
+            <input type="text" id="edit-name-input">
+            
+            <label style="font-size: 13px; color: #65676b; font-weight: bold;">বায়ো (Bio):</label>
+            <textarea id="edit-bio-input" placeholder="আপনার বায়ো লিখুন..." style="height: 60px;"></textarea>
+
+            <div style="display: flex; gap: 10px;">
+                <button onclick="document.getElementById('editProfileModal').style.display='none'" style="flex:1; padding:10px; background:#e4e6eb; border:none; border-radius:6px; font-weight:bold;">বাতিল</button>
+                <button onclick="saveProfileChanges()" style="flex:1; padding:10px; background:#1877f2; color:white; border:none; border-radius:6px; font-weight:bold;">সেভ করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- পোস্ট মোডাল -->
+    <div id="postModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 12px; text-align: center;">পোস্ট তৈরি করুন</h3>
+            <textarea id="post-text" placeholder="মনে কি চলছে বলুন তো..." style="height: 100px;"></textarea>
+            
+            <label class="file-input-label" for="post-image-file">
+                <i class="fa-solid fa-image"></i> ছবি যুক্ত করুন (ঐচ্ছিক)
+            </label>
+            <input type="file" id="post-image-file" accept="image/*" style="display:none;" onchange="previewPostImage(event)">
+            <div id="post-image-preview-container" style="margin-bottom: 12px; max-height: 150px; overflow: hidden; display: none; text-align: center;">
+                <img id="post-image-preview" style="max-width: 100%; max-height: 150px; border-radius: 6px;">
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 5px;">
+                <button onclick="document.getElementById('postModal').style.display='none'" style="flex:1; padding:10px; background:#e4e6eb; border:none; border-radius:6px; font-weight:bold;">বাতিল</button>
+                <button onclick="savePostData()" style="flex:1; padding:10px; background:#1877f2; color:white; border:none; border-radius:6px; font-weight:bold;">পোস্ট করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- স্টোরি মোডাল -->
+    <div id="storyModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 12px; text-align: center;">স্টোরি যুক্ত করুন</h3>
+            <label style="font-size: 13px; color: #65676b; font-weight: bold;">স্টোরির ক্যাপশন:</label>
+            <textarea id="story-text-input" placeholder="স্টোরির ক্যাপশন লিখুন..." style="height: 60px;"></textarea>
+            
+            <label class="file-input-label" for="story-image-file">
+                <i class="fa-solid fa-camera"></i> স্টোরির ছবি আপলোড করুন
+            </label>
+            <input type="file" id="story-image-file" accept="image/*" style="display:none;" onchange="previewStoryImage(event)">
+            <div id="story-image-preview-container" style="margin-bottom: 12px; max-height: 150px; overflow: hidden; display: none; text-align: center;">
+                <img id="story-image-preview" style="max-width: 100%; max-height: 150px; border-radius: 6px;">
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 5px;">
+                <button onclick="document.getElementById('storyModal').style.display='none'" style="flex:1; padding:10px; background:#e4e6eb; border:none; border-radius:6px; font-weight:bold;">বাতিল</button>
+                <button onclick="addStory()" style="flex:1; padding:10px; background:#1877f2; color:white; border:none; border-radius:6px; font-weight:bold;">শেয়ার করুন</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBdagZBOkASYm-CwYkWni5sjOAnvQ2tAVQ",
+            authDomain: "alamin-db2b0.firebaseapp.com",
+            databaseURL: "https://alamin-db2b0-default-rtdb.firebaseio.com",
+            projectId: "alamin-db2b0",
+            storageBucket: "alamin-db2b0.firebasestorage.app",
+            messagingSenderId: "616470738201",
+            appId: "1:616470738201:web:c96bd33c51f4aaf5088188",
+            measurementId: "G-40LCNVCXP7"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentUser = null;
+        let isSignUpMode = false;
+        let viewingProfileUid = null;
+        let currentChatMode = 'ai';
+        let activeChatTargetUid = null; // ডাইরেক্ট চ্যাটের জন্য টার্গেট ইউজার আইডি
+
+        let selectedPostImageBase64 = "";
+        let selectedStoryImageBase64 = "";
+
+        const ADMIN_EMAIL = "admin@facebook.com"; 
+
+        const MALE_AVATARS = [
+            "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300",
+            "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300",
+            "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=300"
+        ];
+
+        const FEMALE_AVATARS = [
+            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300",
+            "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300",
+            "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=300"
+        ];
+
+        const DEFAULT_COVERS = [
+            "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800",
+            "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800"
+        ];
+
+        function getUniqueAvatarByGender(gender, existingAvatars = []) {
+            let pool = (gender === 'female') ? FEMALE_AVATARS : MALE_AVATARS;
+            let available = pool.filter(img => !existingAvatars.includes(img));
+            if (available.length === 0) available = pool;
+            return available[Math.floor(Math.random() * available.length)];
+        }
+
+        function getRandomDefaultCover() {
+            return DEFAULT_COVERS[Math.floor(Math.random() * DEFAULT_COVERS.length)];
+        }
+
+        function updateOnlineStatus() {
+            const offlineNotice = document.getElementById('offline-notice');
+            if (!navigator.onLine) {
+                offlineNotice.style.display = 'block';
+                loadPostsFromLocalStorage();
+            } else {
+                offlineNotice.style.display = 'none';
+            }
+        }
+
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+
+        window.onload = function() {
+            updateOnlineStatus();
+            const savedUser = localStorage.getItem('social_current_user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                
+                db.ref('users/' + currentUser.uid).once('value', (snapshot) => {
+                    let dbUser = snapshot.val();
+                    let isAdmin = (currentUser.email && currentUser.email === ADMIN_EMAIL);
+
+                    if(dbUser) {
+                        currentUser.role = isAdmin ? 'admin' : (dbUser.role || 'user');
+                        currentUser.verified = isAdmin ? true : (dbUser.verified !== undefined ? dbUser.verified : false);
+                        currentUser.name = dbUser.name || currentUser.name;
+                        currentUser.bio = dbUser.bio || currentUser.bio;
+                        currentUser.avatar = dbUser.avatar || getUniqueAvatarByGender('male');
+                        currentUser.cover = dbUser.cover || getRandomDefaultCover();
+                    }
+                    
+                    localStorage.setItem('social_current_user', JSON.stringify(currentUser));
+                    
+                    const userStatusRef = db.ref('users/' + currentUser.uid + '/status');
+                    const connectedRef = db.ref('.info/connected');
+                    
+                    connectedRef.on('value', (snap) => {
+                        if (snap.val() === true) {
+                            userStatusRef.onDisconnect().set('offline');
+                            userStatusRef.set('online');
+                        }
+                    });
+
+                    setupSettingsPanel();
+                }).catch(() => {
+                    setupSettingsPanel();
+                });
+
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('app-section').style.display = 'block';
+                
+                initRealtimeListeners();
+            } else {
+                document.getElementById('login-section').style.display = 'block';
+                document.getElementById('app-section').style.display = 'none';
+            }
+        };
+
+        window.onbeforeunload = function() {
+            if (currentUser && navigator.onLine) {
+                db.ref('users/' + currentUser.uid + '/status').set('offline');
+            }
+        };
+
+        function toggleAuthMode() {
+            isSignUpMode = !isSignUpMode;
+            const nameInput = document.getElementById('auth-name');
+            const genderSelect = document.getElementById('auth-gender');
+            const title = document.getElementById('auth-title');
+            const mainBtn = document.getElementById('auth-main-btn');
+            const switchText = document.getElementById('auth-switch-text');
+
+            if(isSignUpMode) {
+                nameInput.style.display = 'block';
+                genderSelect.style.display = 'block';
+                title.innerText = "Facebook - সাইন আপ";
+                mainBtn.innerText = "একাউন্ট তৈরি করুন";
+                switchText.innerHTML = "ইতিমধ্যে একাউন্ট আছে? <span>লগইন করুন</span>";
+            } else {
+                nameInput.style.display = 'none';
+                genderSelect.style.display = 'none';
+                title.innerText = "Facebook - লগইন";
+                mainBtn.innerText = "লগইন করুন";
+                switchText.innerHTML = "একাউন্ট নেই? <span>সাইন আপ করুন</span>";
+            }
+        }
+
+        function handleAuthSubmit() {
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-pass').value.trim();
+            const name = document.getElementById('auth-name').value.trim();
+            const gender = document.getElementById('auth-gender').value;
+
+            if(!email || !password) {
+                alert('দয়া করে ইমেল এবং পাসওয়ার্ড দিন!');
+                return;
+            }
+
+            db.ref('users').once('value', (snapshot) => {
+                let allUsers = snapshot.val() || {};
+                let foundKey = null;
+                let foundUserData = null;
+
+                for(let key in allUsers) {
+                    if(allUsers[key].email && allUsers[key].email === email) {
+                        foundKey = key;
+                        foundUserData = allUsers[key];
+                        break;
+                    }
+                }
+
+                let isAdminEmail = (email === ADMIN_EMAIL);
+                let usedAvatars = Object.values(allUsers).map(u => u.avatar).filter(Boolean);
+
+                if(isSignUpMode) {
+                    if(foundKey) {
+                        alert('এই ইমেলের সাথে ইতিমধ্যেই একটি একাউন্ট রয়েছে!');
+                        return;
+                    }
+                    if(!name) {
+                        alert('দয়া করে আপনার নাম দিন!');
+                        return;
+                    }
+
+                    let userUid = 'user_' + Date.now();
+                    let uniqueAvatar = getUniqueAvatarByGender(gender, usedAvatars);
+
+                    currentUser = {
+                        uid: userUid,
+                        name: name,
+                        email: email,
+                        password: password,
+                        gender: gender,
+                        bio: 'হ্যালো! আমি ফেসবুকে নতুন.',
+                        role: isAdminEmail ? 'admin' : 'user',
+                        verified: isAdminEmail ? true : false,
+                        avatar: uniqueAvatar,
+                        cover: getRandomDefaultCover(),
+                        status: 'online'
+                    };
+
+                    db.ref('users/' + userUid).set(currentUser, (error) => {
+                        if(!error) {
+                            localStorage.setItem('social_current_user', JSON.stringify(currentUser));
+                            location.reload();
+                        }
+                    });
+
+                } else {
+                    if(!foundKey) {
+                        alert('এই ইমেল দিয়ে কোনো একাউন্ট পাওয়া যায়নি!');
+                        return;
+                    }
+
+                    if(foundUserData.password && foundUserData.password !== password) {
+                        alert('ভুল পাসওয়ার্ড!');
+                        return;
+                    }
+
+                    currentUser = {
+                        uid: foundKey,
+                        name: foundUserData.name || "User",
+                        email: email,
+                        password: password,
+                        bio: foundUserData.bio || '',
+                        role: isAdminEmail ? 'admin' : (foundUserData.role || 'user'),
+                        verified: isAdminEmail ? true : (foundUserData.verified !== undefined ? foundUserData.verified : false),
+                        avatar: foundUserData.avatar || getUniqueAvatarByGender('male'),
+                        cover: foundUserData.cover || getRandomDefaultCover(),
+                        status: 'online'
+                    };
+
+                    db.ref('users/' + foundKey).update({ status: 'online' });
+                    localStorage.setItem('social_current_user', JSON.stringify(currentUser));
+                    location.reload();
+                }
+            }).catch(() => {
+                alert('ইন্টারনেট কানেকশন চেক করুন!');
+            });
+        }
+
+        function setupSettingsPanel() {
+            const adminPanel = document.getElementById('admin-control-panel');
+            const adminAppPanel = document.getElementById('admin-app-upload-panel');
+            const uidText = document.getElementById('current-user-uid-text');
+            let isAdmin = (currentUser && currentUser.email === ADMIN_EMAIL);
+
+            if (isAdmin) {
+                if(adminPanel) adminPanel.style.display = 'block';
+                if(adminAppPanel) adminAppPanel.style.display = 'block';
+                if(uidText) uidText.innerText = currentUser.uid;
+            } else {
+                if(adminPanel) adminPanel.style.display = 'none';
+                if(adminAppPanel) adminAppPanel.style.display = 'none';
+            }
+
+            loadPublicApps();
+        }
+
+        function uploadNewApp() {
+            const titleInput = document.getElementById('app-title-input');
+            const linkInput = document.getElementById('app-link-input');
+            const title = titleInput.value.trim();
+            const link = linkInput.value.trim();
+
+            if(!title || !link) {
+                alert('দয়া করে অ্যাপের নাম এবং ডাউনলোড লিংক দিন!');
+                return;
+            }
+
+            const appId = 'app_' + Date.now();
+            db.ref('shared_apps/' + appId).set({
+                id: appId,
+                title: title,
+                link: link,
+                uploaderName: currentUser ? currentUser.name : 'Admin',
+                timestamp: Date.now()
+            }, (error) => {
+                if(!error) {
+                    alert('অ্যাপ সফলভাবে আপলোড করা হয়েছে!');
+                    titleInput.value = '';
+                    linkInput.value = '';
+                } else {
+                    alert('আপলোড করতে সমস্যা হয়েছে!');
+                }
+            });
+        }
+
+        function loadPublicApps() {
+            const appsListContainer = document.getElementById('public-apps-list');
+            if (!appsListContainer) return;
+
+            db.ref('shared_apps').on('value', (snapshot) => {
+                let appsObj = snapshot.val() || {};
+                appsListContainer.innerHTML = '';
+                
+                let appsArray = [];
+                for(let id in appsObj) appsArray.push(appsObj[id]);
+
+                if(appsArray.length === 0) {
+                    appsListContainer.innerHTML = '<div style="font-size:13px; color:#65676b; text-align:center; padding:5px;">কোনো অ্যাপ বা ফাইল আপলোড করা হয়নি।</div>';
+                    return;
+                }
+
+                appsArray.sort((a, b) => b.timestamp - a.timestamp);
+
+                appsArray.forEach(app => {
+                    appsListContainer.innerHTML += `
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: #f0f2f5; padding: 10px; border-radius: 6px; border: 1px solid #ccd0d5;">
+                            <div>
+                                <div style="font-weight: bold; font-size: 14px; color: #050505;">${app.title}</div>
+                                <div style="font-size: 11px; color: #65676b;">আপলোডকারী: ${app.uploaderName}</div>
+                            </div>
+                            <a href="${app.link}" target="_blank" style="background: #1877f2; color: white; padding: 6px 12px; border-radius: 4px; text-decoration: none; font-size: 13px; font-weight: bold;">ডাউনলোড</a>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        function updateTargetUserBadge(status) {
+            const targetUid = document.getElementById('target-user-uid-input').value.trim();
+            if(!targetUid) { alert('UID দিন!'); return; }
+            db.ref('users/' + targetUid).update({ verified: status }, () => { alert('সফল!'); });
+        }
+
+        function updateProfileUserBadge(status) {
+            if(!viewingProfileUid) return;
+            db.ref('users/' + viewingProfileUid).update({ verified: status }, () => {
+                alert('সফল!');
+                openUserProfile(viewingProfileUid);
+            });
+        }
+
+        function logoutUser() {
+            if (currentUser && navigator.onLine) {
+                db.ref('users/' + currentUser.uid).update({ status: 'offline' }, () => {
+                    localStorage.removeItem('social_current_user');
+                    location.reload();
+                });
+            } else {
+                localStorage.removeItem('social_current_user');
+                location.reload();
+            }
+        }
+
+        function openCreateStoryModal() {
+            document.getElementById('story-text-input').value = '';
+            selectedStoryImageBase64 = "";
+            document.getElementById('story-image-preview-container').style.display = 'none';
+            document.getElementById('storyModal').style.display = 'flex';
+        }
+
+        function previewStoryImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    selectedStoryImageBase64 = e.target.result;
+                    document.getElementById('story-image-preview').src = selectedStoryImageBase64;
+                    document.getElementById('story-image-preview-container').style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function timeAgo(timestamp) {
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+            if (seconds < 60) return "এইমাত্র";
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return `${minutes} মিনিট আগে`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours} ঘণ্টা আগে`;
+            return `${Math.floor(hours / 24)} দিন আগে`;
+        }
+
+        function openMyProfile() {
+            if(currentUser) openUserProfile(currentUser.uid);
+        }
+
+        function openUserProfile(targetUid) {
+            viewingProfileUid = targetUid;
+            switchTab('tab-profile', null);
+
+            db.ref('users/' + targetUid).once('value', (snap) => {
+                let targetUserData = snap.val() || {};
+                let isTargetAdmin = (targetUserData.email === ADMIN_EMAIL);
+
+                let finalVerified = isTargetAdmin ? true : (targetUserData.verified !== undefined ? targetUserData.verified : false);
+                let finalName = targetUserData.name || "User";
+                let finalBio = targetUserData.bio || '';
+                let finalAvatar = targetUserData.avatar || getUniqueAvatarByGender('male');
+                let finalCover = targetUserData.cover || getRandomDefaultCover();
+                let finalStatus = targetUserData.status || 'offline';
+
+                document.getElementById('profile-display-name').innerText = finalName;
+                document.getElementById('profile-display-username').innerText = '@' + targetUid;
+                document.getElementById('profile-display-bio').innerText = finalBio;
+
+                document.getElementById('profile-verified-span').innerHTML = (isTargetAdmin || finalVerified) ? `<i class="fa-solid fa-circle-check verified-badge"></i>` : '';
+
+                document.getElementById('profile-avatar-container').innerHTML = `<img src="${finalAvatar}">`;
+                document.getElementById('profile-cover-bg').style.backgroundImage = `url('${finalCover}')`;
+
+                const statusDot = document.getElementById('profile-status-dot');
+                const statusLabel = document.getElementById('profile-status-label');
+                if (finalStatus === 'online') {
+                    statusDot.className = "status-dot online";
+                    statusLabel.innerText = "অনলাইন";
+                    statusLabel.style.color = "#31a24c";
+                } else {
+                    statusDot.className = "status-dot offline";
+                    statusLabel.innerText = "অফলাইন";
+                    statusLabel.style.color = "#8a8d91";
+                }
+
+                const actionContainer = document.getElementById('profile-action-buttons-container');
+                const postsTitle = document.getElementById('profile-posts-title');
+
+                let isCurrentAdmin = (currentUser && currentUser.email === ADMIN_EMAIL);
+                const profileAdminPanel = document.getElementById('profile-admin-control-panel');
+
+                if (isCurrentAdmin) {
+                    profileAdminPanel.style.display = 'block';
+                    document.getElementById('profile-target-uid-text').innerText = targetUid;
+                } else {
+                    profileAdminPanel.style.display = 'none';
+                }
+
+                if (currentUser && targetUid === currentUser.uid) {
+                    postsTitle.innerText = "আপনার পোস্টসমূহ";
+                    actionContainer.innerHTML = `
+                        <button class="fb-main-btn btn-blue" onclick="openCreateStoryModal()"><i class="fa-solid fa-plus"></i> স্টোরি</button>
+                        <button class="fb-main-btn btn-gray" onclick="openEditProfileModal()"><i class="fa-solid fa-pen"></i> এডিট</button>
+                    `;
+                } else {
+                    postsTitle.innerText = `${finalName}-এর পোস্টসমূহ`;
+                    actionContainer.innerHTML = `<button class="fb-main-btn btn-blue" onclick="openDirectChat('${targetUid}', '${finalName}')"><i class="fa-solid fa-message"></i> মেসেজ</button>`;
+                }
+
+                db.ref('posts').once('value', (snapshot) => {
+                    let allPostsObj = snapshot.val() || {};
+                    let targetUserPosts = [];
+                    for(let id in allPostsObj) {
+                        if(allPostsObj[id].uid === targetUid) targetUserPosts.push(allPostsObj[id]);
+                    }
+                    renderPostsHTML(targetUserPosts, document.getElementById('feed-profile'));
+                });
+            }).catch(() => {
+                let cachedPosts = JSON.parse(localStorage.getItem('cached_social_posts') || '[]');
+                let targetUserPosts = cachedPosts.filter(p => p.uid === targetUid);
+                renderPostsHTML(targetUserPosts, document.getElementById('feed-profile'));
+            });
+        }
+
+        function openEditProfileModal() {
+            document.getElementById('edit-name-input').value = currentUser.name || "";
+            document.getElementById('edit-bio-input').value = currentUser.bio || "";
+            document.getElementById('editProfileModal').style.display = 'flex';
+        }
+
+        function saveProfileChanges() {
+            const newName = document.getElementById('edit-name-input').value.trim();
+            const newBio = document.getElementById('edit-bio-input').value.trim();
+            if(newName) currentUser.name = newName;
+            currentUser.bio = newBio;
+            db.ref('users/' + currentUser.uid).update({ name: currentUser.name, bio: currentUser.bio });
+            localStorage.setItem('social_current_user', JSON.stringify(currentUser));
+            document.getElementById('editProfileModal').style.display = 'none';
+            openMyProfile();
+        }
+
+        function openCreatePostModal() {
+            document.getElementById('post-text').value = '';
+            selectedPostImageBase64 = "";
+            document.getElementById('post-image-preview-container').style.display = 'none';
+            document.getElementById('postModal').style.display = 'flex';
+        }
+
+        function previewPostImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    selectedPostImageBase64 = e.target.result;
+                    document.getElementById('post-image-preview').src = selectedPostImageBase64;
+                    document.getElementById('post-image-preview-container').style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function savePostData() {
+            const text = document.getElementById('post-text').value.trim();
+            if(!text && !selectedPostImageBase64) {
+                alert('দয়া করে কিছু লিখুন অথবা ছবি আপলোড করুন!');
+                return;
+            }
+            const postId = 'post_' + Date.now();
+            const newPost = {
+                id: postId, uid: currentUser.uid, text: text,
+                image: selectedPostImageBase64 || "",
+                authorName: currentUser.name, authorAvatar: currentUser.avatar,
+                timestamp: Date.now(), 
+                reactions: { userReactions: {} }, 
+                comments: []
+            };
+            db.ref('posts/' + postId).set(newPost);
+            document.getElementById('postModal').style.display = 'none';
+        }
+
+        function deletePost(postId) {
+            if(!confirm('ডিলিট করতে চান?')) return;
+            db.ref('posts/' + postId).remove();
+        }
+
+        function togglePostMenu(postId, event) {
+            event.stopPropagation();
+            const menu = document.getElementById(`post-menu-${postId}`);
+            document.querySelectorAll('.post-menu-dropdown').forEach(m => { if(m.id !== `post-menu-${postId}`) m.style.display = 'none'; });
+            if (menu) menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        }
+
+        window.onclick = function(event) {
+            if (!event.target.matches('.post-menu-btn')) {
+                document.querySelectorAll('.post-menu-dropdown').forEach(m => m.style.display = 'none');
+            }
+            if (!event.target.closest('.action-btn')) {
+                document.querySelectorAll('.reactions-popup').forEach(p => p.style.display = 'none');
+            }
+        };
+
+        function addStory() {
+            const storyText = document.getElementById('story-text-input').value.trim();
+            if(!selectedStoryImageBase64) {
+                alert('দয়া করে স্টোরির জন্য একটি ছবি আপলোড করুন!');
+                return;
+            }
+            const storyId = 'story_' + Date.now();
+            db.ref('stories/' + storyId).set({
+                id: storyId, uid: currentUser.uid, text: storyText,
+                image: selectedStoryImageBase64, authorName: currentUser.name, timestamp: Date.now()
+            });
+            document.getElementById('storyModal').style.display = 'none';
+        }
+
+        function loadStories() {
+            const storiesFeed = document.getElementById('stories-feed');
+            db.ref('stories').on('value', (snapshot) => {
+                let storiesObj = snapshot.val() || {};
+                storiesFeed.innerHTML = `<div class="story-card add-story" onclick="openCreateStoryModal()"><i class="fa-solid fa-plus"></i>স্টোরি দিন</div>`;
+                for(let id in storiesObj) {
+                    let story = storiesObj[id];
+                    storiesFeed.innerHTML += `<div class="story-card" style="background-image: url('${story.image}');" onclick="openUserProfile('${story.uid}')"><div class="story-user">${story.authorName}</div></div>`;
+                }
+            });
+        }
+
+        function toggleReactionPopup(postId, event) {
+            event.stopPropagation();
+            const popup = document.getElementById(`reaction-popup-${postId}`);
+            document.querySelectorAll('.reactions-popup').forEach(p => { if(p.id !== `reaction-popup-${postId}`) p.style.display = 'none'; });
+            popup.style.display = popup.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function handleReaction(postId, type) {
+            if(!currentUser) return;
+            document.getElementById(`reaction-popup-${postId}`).style.display = 'none';
+            db.ref(`posts/${postId}/reactions/userReactions/${currentUser.uid}`).once('value', (snapshot) => {
+                let currentReact = snapshot.val();
+                if(currentReact === type) {
+                    db.ref(`posts/${postId}/reactions/userReactions/${currentUser.uid}`).remove();
+                } else {
+                    db.ref(`posts/${postId}/reactions/userReactions/${currentUser.uid}`).set(type);
+                }
+            });
+        }
+
+        function toggleComments(postId) {
+            const sec = document.getElementById(`comments-sec-${postId}`);
+            if (sec) sec.style.display = sec.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function addComment(postId) {
+            const input = document.getElementById(`comment-input-${postId}`);
+            const text = input.value.trim();
+            if(!text) return;
+            db.ref('posts/' + postId + '/comments').push({
+                uid: currentUser.uid, author: currentUser.name, text: text, timestamp: Date.now()
+            });
+            input.value = '';
+        }
+
+        function initRealtimeListeners() {
+            const homeAvatarIcon = document.getElementById('home-user-avatar-icon');
+            if (currentUser && currentUser.avatar) {
+                homeAvatarIcon.innerHTML = `<img src="${currentUser.avatar}">`;
+            }
+            db.ref('posts').on('value', (snapshot) => {
+                let postsObj = snapshot.val() || {};
+                let postsToDisplay = [];
+                for(let id in postsObj) postsToDisplay.push(postsObj[id]);
+                postsToDisplay.sort((a, b) => b.timestamp - a.timestamp);
+                
+                localStorage.setItem('cached_social_posts', JSON.stringify(postsToDisplay));
+                renderPostsHTML(postsToDisplay, document.getElementById('feed-home'));
+            });
+            loadStories();
+        }
+
+        function loadPostsFromLocalStorage() {
+            let cachedPosts = JSON.parse(localStorage.getItem('cached_social_posts') || '[]');
+            renderPostsHTML(cachedPosts, document.getElementById('feed-home'));
+        }
+
+        function renderPostsHTML(posts, container) {
+            container.innerHTML = '';
+            if (posts.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:20px; color:#65676b; background:white;">কোনো পোস্ট নেই</div>';
+                return;
+            }
+
+            let usersData = JSON.parse(localStorage.getItem('cached_users_data') || '{}');
+            
+            db.ref('users').once('value', (userSnap) => {
+                if(userSnap.val()) {
+                    usersData = userSnap.val();
+                    localStorage.setItem('cached_users_data', JSON.stringify(usersData));
+                }
+                buildPostsUI(posts, usersData, container);
+            }).catch(() => {
+                buildPostsUI(posts, usersData, container);
+            });
+        }
+
+        function buildPostsUI(posts, usersData, container) {
+            container.innerHTML = '';
+            posts.forEach(post => {
+                let uInfo = usersData[post.uid] || {};
+                let authorName = uInfo.name || post.authorName || 'User';
+                let authorAvatarStr = uInfo.avatar || post.authorAvatar;
+                let authorVerified = uInfo.verified || false;
+                let authorStatus = uInfo.status || 'offline';
+
+                let userReactsObj = (post.reactions && post.reactions.userReactions) ? post.reactions.userReactions : {};
+                let totalReactionsCount = Object.keys(userReactsObj).length;
+                
+                let reactionTypesCount = { like: 0, love: 0, haha: 0, wow: 0, sad: 0, angry: 0 };
+                let myReaction = currentUser ? userReactsObj[currentUser.uid] : null;
+
+                Object.values(userReactsObj).forEach(r => {
+                    if(reactionTypesCount[r] !== undefined) reactionTypesCount[r]++;
+                });
+
+                let topReactionsIcons = '';
+                if(reactionTypesCount.like > 0) topReactionsIcons += '👍 ';
+                if(reactionTypesCount.love > 0) topReactionsIcons += '❤️ ';
+                if(reactionTypesCount.haha > 0) topReactionsIcons += '😆 ';
+                if(reactionTypesCount.wow > 0) topReactionsIcons += '😮 ';
+                if(reactionTypesCount.sad > 0) topReactionsIcons += '😢 ';
+                if(reactionTypesCount.angry > 0) topReactionsIcons += '😡 ';
+
+                let myReactBtnLabel = '<i class="fa-regular fa-thumbs-up"></i> লাইক';
+                if(myReaction === 'like') myReactBtnLabel = '<span style="color:#1877f2;">👍 লাইক</span>';
+                else if(myReaction === 'love') myReactBtnLabel = '<span style="color:#e41e3f;">❤️ ভালোলাগে</span>';
+                else if(myReaction === 'haha') myReactBtnLabel = '<span style="color:#f7b125;">😆 হা হা</span>';
+                else if(myReaction === 'wow') myReactBtnLabel = '<span style="color:#f7b125;">😮 ওয়াও</span>';
+                else if(myReaction === 'sad') myReactBtnLabel = '<span style="color:#f7b125;">😢 দুঃখিত</span>';
+                else if(myReaction === 'angry') myReactBtnLabel = '<span style="color:#e41e3f;">😡 রাগান্বিত</span>';
+
+                let commentsObj = post.comments || {};
+                let commentKeys = Object.keys(commentsObj);
+                let commentsHtml = '';
+                commentKeys.forEach(cKey => {
+                    let c = commentsObj[cKey];
+                    commentsHtml += `<div><div class="comment-item"><div class="comment-author" onclick="openUserProfile('${c.uid}')">${c.author}</div><div>${c.text}</div></div></div>`;
+                });
+
+                let isOwner = (currentUser && post.uid === currentUser.uid);
+                let isAdmin = (currentUser && currentUser.email === ADMIN_EMAIL);
+                let menuHtml = (isOwner || isAdmin) ? `<div class="post-menu-item delete" onclick="deletePost('${post.id}')"><i class="fa-solid fa-trash"></i> ডিলিট</div>` : '';
+
+                let imageHtml = post.image ? `<div class="post-image-container"><img src="${post.image}"></div>` : '';
+                let textHtml = post.text ? `<div class="post-text">${post.text}</div>` : '';
+                let statusClass = authorStatus === 'online' ? 'online' : 'offline';
+
+                container.innerHTML += `
+                    <div class="post">
+                        <div class="post-header">
+                            <div class="post-header-left">
+                                <div class="avatar-wrapper" onclick="openUserProfile('${post.uid}')">
+                                    <div class="avatar"><img src="${authorAvatarStr || ''}"></div>
+                                    <div class="status-dot ${statusClass}"></div>
+                                </div>
+                                <div class="post-meta">
+                                    <span class="post-author-name" onclick="openUserProfile('${post.uid}')">${authorName} ${authorVerified ? '<i class="fa-solid fa-circle-check verified-badge"></i>' : ''}</span>
+                                    <span class="post-time">${timeAgo(post.timestamp)}</span>
+                                </div>
+                            </div>
+                            <div class="post-menu-container">
+                                <button class="post-menu-btn" onclick="togglePostMenu('${post.id}', event)"><i class="fa-solid fa-ellipsis"></i></button>
+                                <div class="post-menu-dropdown" id="post-menu-${post.id}">${menuHtml}</div>
+                            </div>
+                        </div>
+                        ${textHtml}
+                        ${imageHtml}
+                        <div class="post-stats">
+                            <span>${topReactionsIcons} <b>${totalReactionsCount}</b></span>
+                            <span onclick="toggleComments('${post.id}')" style="cursor:pointer;">${commentKeys.length} কমেন্ট</span>
+                        </div>
+                        <div class="post-actions">
+                            <div class="action-btn" onclick="toggleReactionPopup('${post.id}', event)" onmouseenter="toggleReactionPopup('${post.id}', event)">
+                                ${myReactBtnLabel}
+                                <div class="reactions-popup" id="reaction-popup-${post.id}">
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'like')">👍</span>
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'love')">❤️</span>
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'haha')">😆</span>
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'wow')">😮</span>
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'sad')">😢</span>
+                                    <span class="reaction-icon-opt" onclick="handleReaction('${post.id}', 'angry')">😡</span>
+                                </div>
+                            </div>
+                            <div class="action-btn" onclick="toggleComments('${post.id}')"><i class="fa-regular fa-comment"></i> কমেন্ট</div>
+                        </div>
+                        <div class="comments-section" id="comments-sec-${post.id}">
+                            <div class="comments-list">${commentsHtml}</div>
+                            <div class="comment-box-row">
+                                <input type="text" class="comment-input" id="comment-input-${post.id}" placeholder="কমেন্ট লিখুন...">
+                                <button class="comment-send-btn" onclick="addComment('${post.id}')"><i class="fa-solid fa-paper-plane"></i></button>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        function openAIChat() {
+            currentChatMode = 'ai';
+            switchTab('tab-live-chat', document.querySelector('.top-nav-tab:nth-child(3))'));
+            document.getElementById('chat-header-title').innerText = "এআই চ্যাট অ্যাসিস্ট্যান্ট";
+            document.getElementById('chat-messages-list').innerHTML = `
+                <div class="chat-bubble incoming">
+                    <div class="chat-sender"><i class="fa-solid fa-robot"></i> AI Assistant</div>
+                    <div>হ্যালো! আমি আপনার এআই সহায়ক। আপনাকে কীভাবে সাহায্য করতে পারি?</div>
+                </div>
+            `;
+        }
+
+        // প্রাইভেট ডাইরেক্ট চ্যাট খোলার ফাংশন (যেটি কেবল দুই ইউজারই দেখতে পাবে)
+        function openDirectChat(targetUid, targetName) {
+            currentChatMode = 'direct';
+            activeChatTargetUid = targetUid;
+            
+            // দুই ইউজারের UID মিলিয়ে একটি ইউনিক ও সিক্রেট চ্যাট রুম আইডি তৈরি করা হলো
+            let sortedIds = [currentUser.uid, targetUid].sort();
+            window.currentDirectRoomId = sortedIds[0] + '_' + sortedIds[1];
+
+            switchTab('tab-live-chat', null);
+            document.getElementById('chat-header-title').innerText = `${targetName}-এর সাথে চ্যাট`;
+            loadDirectChatMessages();
+        }
+
+        function sendLiveMessage() {
+            const input = document.getElementById('chat-message-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            if (currentChatMode === 'ai') {
+                const chatList = document.getElementById('chat-messages-list');
+                chatList.innerHTML += `<div class="chat-bubble outgoing"><div>${text}</div></div>`;
+                input.value = '';
+                chatList.scrollTop = chatList.scrollHeight;
+                setTimeout(() => {
+                    chatList.innerHTML += `<div class="chat-bubble incoming"><div class="chat-sender">AI</div><div>আপনার মেসেজ পেয়েছি: "${text}"</div></div>`;
+                    chatList.scrollTop = chatList.scrollHeight;
+                }, 800);
+            } else if (currentChatMode === 'direct' && window.currentDirectRoomId) {
+                const msgId = 'msg_' + Date.now();
+                db.ref('direct_chats/' + window.currentDirectRoomId + '/' + msgId).set({
+                    id: msgId,
+                    senderUid: currentUser.uid,
+                    senderName: currentUser.name,
+                    text: text,
+                    timestamp: Date.now()
+                });
+                input.value = '';
+            }
+        }
+
+        function loadDirectChatMessages() {
+            const chatMessagesList = document.getElementById('chat-messages-list');
+            if (!window.currentDirectRoomId) return;
+
+            db.ref('direct_chats/' + window.currentDirectRoomId).on('value', (snapshot) => {
+                if (currentChatMode !== 'direct') return;
+                let chatsObj = snapshot.val() || {};
+                let localChats = [];
+                for(let id in chatsObj) localChats.push(chatsObj[id]);
+                
+                chatMessagesList.innerHTML = '';
+                if (localChats.length > 0) {
+                    localChats.sort((a, b) => a.timestamp - b.timestamp);
+                    localChats.forEach(msg => {
+                        const isMe = currentUser && msg.senderUid === currentUser.uid;
+                        chatMessagesList.innerHTML += `
+                            <div class="chat-bubble ${isMe ? 'outgoing' : 'incoming'}">
+                                ${!isMe ? `<div class="chat-sender">${msg.senderName}</div>` : ''}
+                                <div>${msg.text}</div>
+                            </div>
+                        `;
+                    });
+                    chatMessagesList.scrollTop = chatMessagesList.scrollHeight;
+                } else {
+                    chatMessagesList.innerHTML = '<div style="text-align:center; color:#65676b; margin-top:20px; font-size:13px;">এখনো কোনো মেসেজ নেই। প্রথম মেসেজটি পাঠান!</div>';
+                }
+            });
+        }
+
+        function switchTab(tabId, el) {
+            document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+            document.getElementById(tabId).style.display = 'block';
+            if (tabId !== 'tab-live-chat' && tabId !== 'tab-profile') {
+                document.querySelectorAll('.top-nav-tab').forEach(n => n.classList.remove('active'));
+                if(el) el.classList.add('active');
+            } else if (tabId === 'tab-profile') {
+                document.querySelectorAll('.top-nav-tab').forEach(n => n.classList.remove('active'));
+                document.querySelector('.top-nav-tab:nth-child(2)').classList.add('active');
+            }
+        }
+    </script>
+</body>
+</html>
